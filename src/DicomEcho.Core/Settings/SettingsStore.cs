@@ -6,14 +6,21 @@ namespace DicomEcho.Core.Settings;
 /// <summary>Хранение настроек в JSON-файле.</summary>
 public sealed class SettingsStore(string filePath) : ISettingsStore
 {
+    /// <summary>Переменная окружения с путём к файлу настроек (для отладки и тестов).</summary>
+    public const string PathEnvironmentVariable = "DICOMECHO_SETTINGS";
+
     /// <summary>
+    /// Путь из <see cref="PathEnvironmentVariable"/>, если задан; иначе
     /// Windows: %APPDATA%\DicomEcho\settings.json; Linux: $XDG_CONFIG_HOME/DicomEcho/settings.json
     /// (по умолчанию ~/.config/DicomEcho/settings.json).
     /// </summary>
-    public static string DefaultFilePath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify),
-        "DicomEcho",
-        "settings.json");
+    public static string DefaultFilePath =>
+        Environment.GetEnvironmentVariable(PathEnvironmentVariable) is { Length: > 0 } customPath
+            ? Path.GetFullPath(customPath)
+            : Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify),
+                "DicomEcho",
+                "settings.json");
 
     public string FilePath => filePath;
 

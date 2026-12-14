@@ -1,0 +1,85 @@
+{
+  // Профили отладки DicomEcho (расширение C# / C# Dev Kit, отладчик coreclr).
+  // Отлаживается JIT-сборка (Debug). AOT-бинарник отладчиком .NET не отлаживается:
+  // для его запуска есть задачи "run: published AOT" и "self-test: published AOT".
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "DicomEcho",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build",
+      "program": "${workspaceFolder}/src/DicomEcho/bin/Debug/net10.0/DicomEcho.dll",
+      "cwd": "${workspaceFolder}",
+      "console": "internalConsole",
+      "stopAtEntry": false
+    },
+    {
+      // Настройки хранятся в .debug/settings.json, а не в профиле пользователя, и сохраняются между запусками.
+      "name": "DicomEcho (sandbox settings)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build",
+      "program": "${workspaceFolder}/src/DicomEcho/bin/Debug/net10.0/DicomEcho.dll",
+      "cwd": "${workspaceFolder}",
+      "console": "internalConsole",
+      "env": {
+        "DICOMECHO_SETTINGS": "${workspaceFolder}/.debug/settings.json"
+      }
+    },
+    {
+      // Как при самом первом запуске: файл .debug/settings.json удаляется перед стартом.
+      "name": "DicomEcho (first run, empty form)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "debug: build and reset sandbox settings",
+      "program": "${workspaceFolder}/src/DicomEcho/bin/Debug/net10.0/DicomEcho.dll",
+      "cwd": "${workspaceFolder}",
+      "console": "internalConsole",
+      "env": {
+        "DICOMECHO_SETTINGS": "${workspaceFolder}/.debug/settings.json"
+      }
+    },
+    {
+      "name": "Self-test: built-in SCP",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build",
+      "program": "${workspaceFolder}/src/DicomEcho/bin/Debug/net10.0/DicomEcho.dll",
+      "args": ["--self-test"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Self-test: public server (www.dicomserver.co.uk)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build",
+      "program": "${workspaceFolder}/src/DicomEcho/bin/Debug/net10.0/DicomEcho.dll",
+      "args": ["--self-test", "www.dicomserver.co.uk", "104", "ANYAE"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Self-test: custom server…",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build",
+      "program": "${workspaceFolder}/src/DicomEcho/bin/Debug/net10.0/DicomEcho.dll",
+      "args": ["--self-test", "${input:host}", "${input:port}", "${input:calledAe}"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Attach to DicomEcho",
+      "type": "coreclr",
+      "request": "attach",
+      "processId": "${command:pickProcess}"
+    }
+  ],
+  "inputs": [
+    { "id": "host", "type": "promptString", "description": "DICOM server host", "default": "localhost" },
+    { "id": "port", "type": "promptString", "description": "DICOM server port", "default": "104" },
+    { "id": "calledAe", "type": "promptString", "description": "Called AE Title", "default": "ANYAE" }
+  ]
+}

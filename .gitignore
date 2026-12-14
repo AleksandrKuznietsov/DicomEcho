@@ -482,3 +482,6 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Настройки профилей отладки "sandbox settings" (.vscode/launch.json)
+.debug/

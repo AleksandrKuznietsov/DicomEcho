@@ -1,0 +1,179 @@
+{
+  // Задачи DicomEcho: Terminal → Run Task… (сборка по умолчанию — Ctrl+Shift+B).
+  // На Windows публикация и служебные задачи используют Windows PowerShell (powershell.exe).
+  "version": "2.0.0",
+  "tasks": [
+    // ---------- Сборка и тесты ----------
+    {
+      "label": "build",
+      "detail": "Debug build of the solution",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["build", "${workspaceFolder}/DicomEcho.slnx", "-nologo", "/property:GenerateFullPaths=true", "/consoleloggerparameters:NoSummary"],
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "build: Release",
+      "detail": "Release build (warnings are errors)",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["build", "${workspaceFolder}/DicomEcho.slnx", "-c", "Release", "-nologo", "/property:GenerateFullPaths=true", "/consoleloggerparameters:NoSummary"],
+      "group": "build",
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "clean",
+      "detail": "dotnet clean (Debug and Release)",
+      "dependsOrder": "sequence",
+      "dependsOn": ["clean: Debug", "clean: Release"],
+      "problemMatcher": []
+    },
+    {
+      "label": "clean: Debug",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["clean", "${workspaceFolder}/DicomEcho.slnx", "-nologo", "-v", "q"],
+      "hide": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "clean: Release",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["clean", "${workspaceFolder}/DicomEcho.slnx", "-c", "Release", "-nologo", "-v", "q"],
+      "hide": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "clean: artifacts",
+      "detail": "Delete the artifacts/ folder with published binaries",
+      "type": "shell",
+      "command": "rm -rf '${workspaceFolder}/artifacts'",
+      "windows": { "options": { "shell": { "executable": "powershell.exe", "args": ["-NoProfile", "-Command"] } }, "command": "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue '${workspaceFolder}\\artifacts'" },
+      "problemMatcher": []
+    },
+    {
+      "label": "test",
+      "detail": "Run all tests",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["test", "${workspaceFolder}/DicomEcho.slnx", "-nologo"],
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "test: UI screenshots",
+      "detail": "Run UI tests and save window frames to artifacts/screenshots",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["test", "${workspaceFolder}/tests/DicomEcho.Tests/DicomEcho.Tests.csproj", "-nologo"],
+      "options": { "env": { "DICOMECHO_SCREENSHOT_DIR": "${workspaceFolder}/artifacts/screenshots" } },
+      "group": "test",
+      "problemMatcher": "$msCompile"
+    },
+
+    // ---------- Запуск без отладчика ----------
+    {
+      "label": "run",
+      "detail": "dotnet run (Debug)",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["run", "--project", "${workspaceFolder}/src/DicomEcho/DicomEcho.csproj"],
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "watch",
+      "detail": "dotnet watch: restart on code changes",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["watch", "--project", "${workspaceFolder}/src/DicomEcho/DicomEcho.csproj", "run"],
+      "isBackground": true,
+      "problemMatcher": "$msCompile"
+    },
+
+    // ---------- Публикация ----------
+    {
+      "label": "publish: AOT (this OS)",
+      "detail": "Native AOT, one file: build/publish.sh (Linux) or build/publish.ps1 (Windows) → artifacts/",
+      "type": "process",
+      "command": "${workspaceFolder}/build/publish.sh",
+      "windows": { "command": "powershell.exe", "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}\\build\\publish.ps1"] },
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "publish: AOT (this OS), version…",
+      "detail": "Same as above, with a version number",
+      "type": "process",
+      "command": "${workspaceFolder}/build/publish.sh",
+      "args": ["--version", "${input:version}"],
+      "windows": { "command": "powershell.exe", "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}\\build\\publish.ps1", "-Version", "${input:version}"] },
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "publish: single-file linux-x64",
+      "detail": "Fallback without AOT (JIT, ~50 MB) → artifacts/linux-x64-singlefile/",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["publish", "${workspaceFolder}/src/DicomEcho/DicomEcho.csproj", "-p:PublishProfile=linux-x64-singlefile", "-nologo"],
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "publish: single-file win-x64",
+      "detail": "Fallback without AOT; can be built on Linux to try on Windows → artifacts/win-x64-singlefile/",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["publish", "${workspaceFolder}/src/DicomEcho/DicomEcho.csproj", "-p:PublishProfile=win-x64-singlefile", "-nologo"],
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "publish: all for this OS",
+      "detail": "AOT for this OS + single-file for linux-x64 and win-x64",
+      "dependsOrder": "sequence",
+      "dependsOn": ["publish: AOT (this OS)", "publish: single-file linux-x64", "publish: single-file win-x64"],
+      "problemMatcher": []
+    },
+
+    // ---------- Опубликованный AOT-бинарник ----------
+    {
+      "label": "run: published AOT",
+      "detail": "Start artifacts/<rid>/DicomEcho (run a publish task first)",
+      "type": "process",
+      "command": "${workspaceFolder}/artifacts/linux-x64/DicomEcho",
+      "windows": { "command": "${workspaceFolder}\\artifacts\\win-x64\\DicomEcho.exe" },
+      "problemMatcher": []
+    },
+    {
+      "label": "self-test: published AOT",
+      "detail": "DicomEcho --self-test on the published AOT binary",
+      "type": "process",
+      "command": "${workspaceFolder}/artifacts/linux-x64/DicomEcho",
+      "args": ["--self-test"],
+      "windows": {
+        "command": "powershell.exe",
+        "args": ["-NoProfile", "-Command", "$p = Start-Process '${workspaceFolder}\\artifacts\\win-x64\\DicomEcho.exe' --self-test -Wait -PassThru -NoNewWindow -RedirectStandardOutput \"$env:TEMP\\dicomecho-selftest.txt\"; Get-Content \"$env:TEMP\\dicomecho-selftest.txt\"; exit $p.ExitCode"]
+      },
+      "problemMatcher": []
+    },
+
+    // ---------- Служебные (для профилей отладки) ----------
+    {
+      "label": "debug: reset sandbox settings",
+      "type": "shell",
+      "command": "rm -f '${workspaceFolder}/.debug/settings.json'",
+      "windows": { "options": { "shell": { "executable": "powershell.exe", "args": ["-NoProfile", "-Command"] } }, "command": "Remove-Item -Force -ErrorAction SilentlyContinue '${workspaceFolder}\\.debug\\settings.json'" },
+      "hide": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "debug: build and reset sandbox settings",
+      "dependsOrder": "sequence",
+      "dependsOn": ["build", "debug: reset sandbox settings"],
+      "hide": true,
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    { "id": "version", "type": "promptString", "description": "Version (X.Y.Z)", "default": "2.0.0" }
+  ]
+}

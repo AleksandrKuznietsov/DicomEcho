@@ -89,9 +89,28 @@ public sealed class SettingsStoreTests : IDisposable
     [Fact]
     public void DefaultFilePath_IsInUserConfigDirectory()
     {
+        if (Environment.GetEnvironmentVariable(SettingsStore.PathEnvironmentVariable) is { Length: > 0 })
+            return; // путь переопределён окружением
+
         var path = SettingsStore.DefaultFilePath;
 
         Assert.EndsWith(Path.Combine("DicomEcho", "settings.json"), path, StringComparison.Ordinal);
         Assert.True(Path.IsPathRooted(path));
+    }
+
+    [Fact]
+    public void DefaultFilePath_UsesEnvironmentOverride()
+    {
+        var previous = Environment.GetEnvironmentVariable(SettingsStore.PathEnvironmentVariable);
+        try
+        {
+            Environment.SetEnvironmentVariable(SettingsStore.PathEnvironmentVariable, FilePath);
+
+            Assert.Equal(Path.GetFullPath(FilePath), SettingsStore.DefaultFilePath);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(SettingsStore.PathEnvironmentVariable, previous);
+        }
     }
 }

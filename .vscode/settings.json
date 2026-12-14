@@ -1,0 +1,7 @@
+{
+  "dotnet.defaultSolution": "DicomEcho.slnx",
+  "files.exclude": {
+    "**/bin": true,
+    "**/obj": true
+  }
+}
