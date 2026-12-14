@@ -48,7 +48,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         Validate();
     }
 
-    public string Title { get; } = $"DicomEcho {AppVersion}";
+    public string Title { get; } = $"DicomEcho {AppVersion} — {Author}";
+
+    internal const string Author = "(C) Alieksandr Kuznietsov, 2026";
 
     [ObservableProperty]
     public partial string CallingAe { get; set; } = string.Empty;

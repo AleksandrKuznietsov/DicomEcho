@@ -2,6 +2,12 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- The window title shows the author: "(C) Alieksandr Kuznietsov, 2026".
+
 ## [2.0.0] - 2026-12-14
 
 A full rewrite of the original Windows-only WinForms tool.

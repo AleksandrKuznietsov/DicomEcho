@@ -34,6 +34,7 @@ public sealed class MainWindowViewModelTests
         Assert.False(vm.EchoCommand.CanExecute(null));
         Assert.False(vm.HasStatus);
         Assert.StartsWith("DicomEcho 2.", vm.Title, StringComparison.Ordinal);
+        Assert.EndsWith(" — (C) Alieksandr Kuznietsov, 2026", vm.Title, StringComparison.Ordinal);
     }
 
     [Fact]
