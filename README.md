@@ -29,26 +29,12 @@ dotnet test
 dotnet run --project src/DicomEcho
 ```
 
-### Visual Studio Code
+### Environment variables
 
-`.vscode/` contains debug profiles and tasks (extensions: C# Dev Kit / C#).
-
-Debug profiles (Run and Debug):
-
-| Profile | Purpose |
+| Variable | Purpose |
 |---|---|
-| DicomEcho | Debug the app with the user's settings |
-| DicomEcho (sandbox settings) | Settings are kept in `.debug/settings.json` |
-| DicomEcho (first run, empty form) | Same, but the settings file is deleted before start |
-| Self-test: built-in SCP / public server / custom server… | Debug `--self-test` |
-| Attach to DicomEcho | Attach to a running process |
-
-Tasks (Terminal → Run Task…): `build` (default), `build: Release`, `clean`, `clean: artifacts`,
-`test` (default), `test: UI screenshots`, `run`, `watch`, `publish: AOT (this OS)`,
-`publish: AOT (this OS), version…`, `publish: single-file linux-x64`, `publish: single-file win-x64`,
-`publish: all for this OS`, `run: published AOT`, `self-test: published AOT`.
-
-The environment variable `DICOMECHO_SETTINGS` overrides the path of the settings file.
+| `DICOMECHO_SETTINGS` | Path of the settings file (instead of the user profile) |
+| `DICOMECHO_ARTIFACTS` | Output folder of the publish profiles and scripts (default: `artifacts/` in the repository) |
 
 ### Native AOT executable
 
@@ -71,11 +57,12 @@ Publish profiles (`src/DicomEcho/Properties/PublishProfiles`):
 
 | Profile | Output | Notes |
 |---|---|---|
-| `linux-x64`, `win-x64` | `artifacts/<rid>/` | Native AOT, one file; build on the target OS |
-| `linux-x64-singlefile`, `win-x64-singlefile` | `artifacts/<rid>-singlefile/` | Fallback without AOT (~50 MB); can be built on any OS (built on Linux, the Windows exe has no icon) |
+| `linux-x64`, `win-x64` | `<artifacts>/<rid>/` | Native AOT, one file; build on the target OS |
+| `linux-x64-singlefile`, `win-x64-singlefile` | `<artifacts>/<rid>-singlefile/` | Fallback without AOT (~50 MB); can be built on any OS (built on Linux, the Windows exe has no icon) |
 
-The scripts publish to `artifacts/<rid>/`, check that it contains exactly one file, run the
-self-test and create `artifacts/DicomEcho-<version>-<rid>[.exe]` with a `.sha256` file.
+`<artifacts>` is `$DICOMECHO_ARTIFACTS` or `artifacts/` in the repository. The scripts publish to
+`<artifacts>/<rid>/`, check that it contains exactly one file, run the self-test and create
+`<artifacts>/DicomEcho-<version>-<rid>[.exe]` with a `.sha256` file.
 
 The Linux executable requires the glibc version of the build machine or newer
 (built on Ubuntu 24.04: glibc 2.38+).

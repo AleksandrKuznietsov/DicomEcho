@@ -13,4 +13,13 @@
     <Copyright>Copyright © 2026 Aleksandr Kuznietsov</Copyright>
     <RepositoryUrl>https://github.com/AleksandrKuznietsov/DicomEcho</RepositoryUrl>
   </PropertyGroup>
+
+  <!--
+    Каталог публикации (профили в src/DicomEcho/Properties/PublishProfiles и скрипты build/publish.*):
+    переменная окружения DICOMECHO_ARTIFACTS, иначе artifacts/ в корне репозитория.
+  -->
+  <PropertyGroup>
+    <DicomEchoArtifactsDir Condition="'$(DicomEchoArtifactsDir)' == '' and '$(DICOMECHO_ARTIFACTS)' != ''">$([MSBuild]::EnsureTrailingSlash('$(DICOMECHO_ARTIFACTS)'))</DicomEchoArtifactsDir>
+    <DicomEchoArtifactsDir Condition="'$(DicomEchoArtifactsDir)' == ''">$(MSBuildThisFileDirectory)artifacts/</DicomEchoArtifactsDir>
+  </PropertyGroup>
 </Project>

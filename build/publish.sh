@@ -8,11 +8,13 @@
 # Требования: .NET SDK (global.json), clang, zlib1g-dev. Бинарник требует glibc не старше,
 # чем на сборочной машине.
 #
-# Результат: artifacts/linux-x64/DicomEcho и artifacts/DicomEcho-<version>-linux-x64 (+ .sha256).
+# Результат: <artifacts>/linux-x64/DicomEcho и <artifacts>/DicomEcho-<version>-linux-x64 (+ .sha256),
+# где <artifacts> — $DICOMECHO_ARTIFACTS или artifacts/ в корне репозитория.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 RID="linux-x64"
+ARTIFACTS="${DICOMECHO_ARTIFACTS:-$ROOT/artifacts}"
 VERSION=""
 
 while [[ $# -gt 0 ]]; do
@@ -29,9 +31,9 @@ if [[ -z "$VERSION" ]]; then
 fi
 
 echo "==> Publishing DicomEcho $VERSION ($RID)"
-dotnet publish src/DicomEcho/DicomEcho.csproj -p:PublishProfile="$RID" -p:Version="$VERSION" -nologo
+dotnet publish src/DicomEcho/DicomEcho.csproj -p:PublishProfile="$RID" -p:Version="$VERSION" -p:DicomEchoArtifactsDir="$ARTIFACTS/" -nologo
 
-PUBLISH_DIR="$ROOT/artifacts/$RID"
+PUBLISH_DIR="$ARTIFACTS/$RID"
 mapfile -t FILES < <(find "$PUBLISH_DIR" -mindepth 1 -maxdepth 1)
 if [[ ${#FILES[@]} -ne 1 || "$(basename "${FILES[0]}")" != "DicomEcho" ]]; then
     echo "ERROR: expected exactly one file 'DicomEcho' in $PUBLISH_DIR, found:" >&2
@@ -42,9 +44,9 @@ fi
 echo "==> Self-test"
 "$PUBLISH_DIR/DicomEcho" --self-test
 
-ARTIFACT="$ROOT/artifacts/DicomEcho-$VERSION-$RID"
+ARTIFACT="$ARTIFACTS/DicomEcho-$VERSION-$RID"
 cp "$PUBLISH_DIR/DicomEcho" "$ARTIFACT"
-(cd "$ROOT/artifacts" && sha256sum "$(basename "$ARTIFACT")" > "$(basename "$ARTIFACT").sha256")
+(cd "$ARTIFACTS" && sha256sum "$(basename "$ARTIFACT")" > "$(basename "$ARTIFACT").sha256")
 
 echo "==> Done"
 echo "    $ARTIFACT ($(du -h "$ARTIFACT" | cut -f1))"
