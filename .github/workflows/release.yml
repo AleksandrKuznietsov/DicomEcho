@@ -121,6 +121,11 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: CHANGELOG.md
+          sparse-checkout-cone-mode: false
+
       - uses: actions/download-artifact@v8
         with:
           pattern: release-*
@@ -140,9 +145,30 @@ jobs:
           echo "glibc=$GLIBC" >> "$GITHUB_OUTPUT"
           echo "Requires glibc $GLIBC+"
 
+      - name: Changes from CHANGELOG.md
+        run: |
+          # Раздел «## [X.Y.Z] ...» до следующего «## [», без ссылок-определений в конце файла.
+          awk -v v="$VERSION" '
+            /^## \[/ { if (found) exit; found = index($0, "## [" v "]") == 1; next }
+            found && !/^\[[^]]+\]: / { print }
+          ' CHANGELOG.md | sed -e '/./,$!d' > changes.md
+          if [[ ! -s changes.md ]]; then
+            if [[ "${{ needs.version.outputs.prerelease }}" == "true" ]]; then
+              echo "No CHANGELOG.md section for $VERSION (pre-release, allowed)"
+            else
+              echo "::error::CHANGELOG.md has no section '## [$VERSION]'"
+              exit 1
+            fi
+          fi
+          cat changes.md
+
       - name: Release notes
         run: |
           {
+            if [[ -s changes.md ]]; then
+              cat changes.md
+              echo
+            fi
             echo "## Downloads"
             echo
             echo "| Platform | File |"
