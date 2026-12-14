@@ -1,19 +1,96 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="using:DicomEcho.ViewModels"
-        mc:Ignorable="d"
+        xmlns:conv="using:DicomEcho.Converters"
         x:Class="DicomEcho.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Title="{Binding Title}"
-        Width="440" SizeToContent="Height"
+        Icon="/Assets/icon.png"
+        Width="460" SizeToContent="Height"
         CanResize="False"
         WindowStartupLocation="CenterScreen">
-  <Design.DataContext>
-    <vm:MainWindowViewModel />
-  </Design.DataContext>
 
-  <!-- Разметка формы появится на этапе 3. -->
-  <TextBlock Margin="24" Text="{Binding Title}" HorizontalAlignment="Center" />
+  <Window.KeyBindings>
+    <KeyBinding Gesture="Escape" Command="{Binding CancelCommand}" />
+  </Window.KeyBindings>
+
+  <Window.Styles>
+    <!-- Подпись выровнена по тексту поля, а не по центру: под полем может появиться текст ошибки. -->
+    <Style Selector="TextBlock.label">
+      <Setter Property="VerticalAlignment" Value="Top" />
+      <Setter Property="Margin" Value="0,7,0,0" />
+    </Style>
+    <Style Selector="Button.action">
+      <Setter Property="MinWidth" Value="96" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+    </Style>
+  </Window.Styles>
+
+  <StackPanel Margin="20" Spacing="14">
+
+    <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="14" RowSpacing="8">
+
+      <TextBlock Grid.Row="0" Classes="label" Text="Calling AE" />
+      <TextBox Grid.Row="0" Grid.Column="1" x:Name="CallingAeBox"
+               Text="{Binding CallingAe}" MaxLength="16"
+               PlaceholderText="e.g. DICOMECHO"
+               ToolTip.Tip="AE Title of this application (SCU), up to 16 characters" />
+
+      <TextBlock Grid.Row="1" Classes="label" Text="Called AE" />
+      <TextBox Grid.Row="1" Grid.Column="1" x:Name="CalledAeBox"
+               Text="{Binding CalledAe}" MaxLength="16"
+               PlaceholderText="e.g. PACS"
+               ToolTip.Tip="AE Title of the remote DICOM server (SCP), up to 16 characters" />
+
+      <TextBlock Grid.Row="2" Classes="label" Text="Host" />
+      <TextBox Grid.Row="2" Grid.Column="1" x:Name="HostBox"
+               Text="{Binding Host}"
+               PlaceholderText="hostname or IP address"
+               ToolTip.Tip="Hostname or IP address of the DICOM server" />
+
+      <TextBlock Grid.Row="3" Classes="label" Text="Port" />
+      <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" Spacing="14">
+        <TextBox x:Name="PortBox" Width="100" VerticalAlignment="Top"
+                 Text="{Binding Port}" MaxLength="5"
+                 PlaceholderText="e.g. 104"
+                 ToolTip.Tip="TCP port of the DICOM service, usually 104 or 11112" />
+        <TextBlock Classes="label" Text="Timeout, s" />
+        <TextBox x:Name="TimeoutBox" Width="64" VerticalAlignment="Top"
+                 Text="{Binding TimeoutSeconds}" MaxLength="3"
+                 ToolTip.Tip="Maximum time to wait for a response, in seconds (1–120)" />
+      </StackPanel>
+    </Grid>
+
+    <StackPanel Orientation="Horizontal" Spacing="10">
+      <Button x:Name="PingButton" Classes="action"
+              Content="{Binding PingButtonText}"
+              Command="{Binding PingCommand}"
+              ToolTip.Tip="Check that the TCP port is open (Host and Port only)" />
+      <Button x:Name="EchoButton" Classes="action accent" IsDefault="True"
+              Content="{Binding EchoButtonText}"
+              Command="{Binding EchoCommand}"
+              ToolTip.Tip="Send a DICOM C-ECHO request (Enter). Esc cancels a running check" />
+      <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}"
+                   Width="120" MinWidth="0" VerticalAlignment="Center" Margin="6,0,0,0" />
+    </StackPanel>
+
+    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" IsVisible="{Binding HasStatus}">
+      <Ellipse Width="12" Height="12" VerticalAlignment="Top" Margin="0,4,0,0"
+               Fill="{Binding StatusKind, Converter={x:Static conv:StatusConverters.ToBrush}}" />
+      <SelectableTextBlock Grid.Column="1" x:Name="StatusTextBlock"
+                           Text="{Binding StatusText}" TextWrapping="Wrap" FontWeight="SemiBold" />
+      <TextBlock Grid.Column="2" Text="{Binding ElapsedText}" Opacity="0.7" />
+    </Grid>
+
+    <Expander Header="Details" HorizontalAlignment="Stretch" IsVisible="{Binding HasDetails}">
+      <Grid RowDefinitions="*,Auto" RowSpacing="8">
+        <!-- -calt: Inter иначе рисует «0x0000» как «0×0000». -->
+        <SelectableTextBlock x:Name="DetailsTextBlock" Text="{Binding Details}"
+                             TextWrapping="Wrap" FontSize="12" FontFeatures="-calt" />
+        <Button Grid.Row="1" HorizontalAlignment="Right" Content="Copy"
+                Command="{Binding CopyCommand}"
+                ToolTip.Tip="Copy the check parameters, result and details to the clipboard" />
+      </Grid>
+    </Expander>
+  </StackPanel>
 </Window>

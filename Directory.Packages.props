@@ -15,6 +15,7 @@
   <ItemGroup Label="Tests">
     <!-- xunit.v3 3.x: Avalonia.Headless.XUnit 12.2.1 собран против xunit.v3.extensibility.core 3.2.2. -->
     <PackageVersion Include="Avalonia.Headless.XUnit" Version="$(AvaloniaVersion)" />
+    <PackageVersion Include="Avalonia.Skia" Version="$(AvaloniaVersion)" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageVersion Include="xunit.v3" Version="3.2.2" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.5" />

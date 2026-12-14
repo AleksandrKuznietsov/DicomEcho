@@ -4,5 +4,20 @@ namespace DicomEcho.Views;
 
 public sealed partial class MainWindow : Window
 {
-    public MainWindow() => InitializeComponent();
+    public MainWindow()
+    {
+        InitializeComponent();
+        Opened += (_, _) => FocusFirstEmptyField();
+    }
+
+    /// <summary>Фокус на первое незаполненное поле, а если всё заполнено — на кнопку Echo.</summary>
+    private void FocusFirstEmptyField()
+    {
+        TextBox[] fields = [CallingAeBox, CalledAeBox, HostBox, PortBox];
+        var target = fields.FirstOrDefault(f => string.IsNullOrWhiteSpace(f.Text));
+        if (target is not null)
+            target.Focus();
+        else
+            EchoButton.Focus();
+    }
 }
