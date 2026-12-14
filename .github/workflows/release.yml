@@ -1,0 +1,158 @@
+name: Release
+
+# Тег vX.Y.Z (или vX.Y.Z-suffix — тогда pre-release) → AOT-сборка для linux-x64 и win-x64,
+# self-test каждого бинарника и GitHub Release с бинарниками и SHA256.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+
+jobs:
+  version:
+    name: Read version from tag
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - id: version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          VERSION="${TAG#v}"
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Tag '$TAG' is not vX.Y.Z or vX.Y.Z-suffix"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if [[ "$VERSION" == *-* ]]; then echo "prerelease=true"; else echo "prerelease=false"; fi >> "$GITHUB_OUTPUT"
+          echo "Version: $VERSION"
+
+  build:
+    name: Build ${{ matrix.rid }}
+    needs: version
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            rid: linux-x64
+          - os: windows-latest
+            rid: win-x64
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Install AOT prerequisites
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang zlib1g-dev
+
+      - name: Test
+        run: dotnet test DicomEcho.slnx -c Release
+
+      - name: Publish and self-test (Linux)
+        if: runner.os == 'Linux'
+        run: build/publish.sh --version "$VERSION" | tee publish.log
+
+      - name: Publish and self-test (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: build/publish.ps1 -Version $env:VERSION *>&1 | Tee-Object publish.log
+
+      - name: Check binary version
+        shell: bash
+        run: |
+          # Self-test печатает версию сборки без pre-release суффикса.
+          grep -F "DicomEcho ${VERSION%%-*} self-test" publish.log || {
+            echo "::error::Self-test did not report version ${VERSION%%-*}"
+            exit 1
+          }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ matrix.rid }}
+          path: |
+            artifacts/DicomEcho-${{ env.VERSION }}-*
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: GitHub Release
+    needs: [version, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: dist
+
+      - name: Verify checksums
+        working-directory: dist
+        run: |
+          ls -l
+          for f in ./*.sha256; do sha256sum -c "$f"; done
+
+      - name: Required glibc version
+        id: glibc
+        run: |
+          GLIBC="$(objdump -T "dist/DicomEcho-$VERSION-linux-x64" | grep -oE 'GLIBC_[0-9.]+' | sort -Vu | tail -1 | cut -d_ -f2)"
+          echo "glibc=$GLIBC" >> "$GITHUB_OUTPUT"
+          echo "Requires glibc $GLIBC+"
+
+      - name: Release notes
+        run: |
+          {
+            echo "## Downloads"
+            echo
+            echo "| Platform | File |"
+            echo "|---|---|"
+            echo "| Windows 10/11 x64 | \`DicomEcho-$VERSION-win-x64.exe\` |"
+            echo "| Linux x64 (glibc ${{ steps.glibc.outputs.glibc }}+, e.g. Ubuntu 24.04+) | \`DicomEcho-$VERSION-linux-x64\` |"
+            echo
+            echo "Single self-contained executables: no .NET installation required."
+            echo "On Linux: \`chmod +x DicomEcho-$VERSION-linux-x64\`."
+            echo
+            echo "## SHA256"
+            echo
+            echo '```'
+            cat dist/*.sha256
+            echo '```'
+          } > notes.md
+
+      - name: Create release
+        run: |
+          PRERELEASE=""
+          if [[ "${{ needs.version.outputs.prerelease }}" == "true" ]]; then PRERELEASE="--prerelease"; fi
+          gh release create "${{ github.ref_name }}" dist/* \
+            --title "DicomEcho $VERSION" \
+            --notes-file notes.md \
+            --verify-tag \
+            $PRERELEASE

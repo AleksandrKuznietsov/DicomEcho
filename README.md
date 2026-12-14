@@ -1,5 +1,7 @@
 # DicomEcho
 
+[![CI](https://github.com/AleksandrKuznietsov/DicomEcho/actions/workflows/ci.yml/badge.svg)](https://github.com/AleksandrKuznietsov/DicomEcho/actions/workflows/ci.yml)
+
 A small cross-platform desktop utility to check whether a DICOM server is reachable.
 
 - **Ping**: checks that the TCP port of the server is open.
@@ -72,6 +74,16 @@ The Linux executable requires the glibc version of the build machine or newer
 `DicomEcho --self-test` checks the native libraries and the settings serializer and performs a C-ECHO against a built-in
 DICOM server, without showing a window. `DicomEcho --self-test <host> <port> <calledAE>` sends
 the C-ECHO to an external server instead. The exit code is 0 on success.
+
+## Continuous integration
+
+- `ci.yml` runs on every push to `main` and on pull requests. It builds and tests the solution on Ubuntu 24.04 and Windows, then publishes and self-tests the AOT executables for both platforms. The executables are kept as workflow artifacts for 7 days.
+- `release.yml` runs when a tag `vX.Y.Z` is pushed. It builds the AOT executables with that version, self-tests them, and creates a GitHub Release with both files and their SHA256 checksums. A tag with a suffix (`v2.1.0-rc.1`) produces a pre-release.
+
+```bash
+git tag v2.0.0
+git push origin v2.0.0
+```
 
 ## License
 

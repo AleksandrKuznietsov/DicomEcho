@@ -44,7 +44,8 @@ if ($Process.ExitCode -ne 0) { throw "Self-test failed (exit code $($Process.Exi
 $Artifact = Join-Path $Artifacts "DicomEcho-$Version-$Rid.exe"
 Copy-Item $Exe $Artifact -Force
 $Hash = (Get-FileHash $Artifact -Algorithm SHA256).Hash.ToLowerInvariant()
-"$Hash  $(Split-Path -Leaf $Artifact)" | Set-Content -Encoding ascii "$Artifact.sha256"
+# LF и без BOM — чтобы файл проверялся `sha256sum -c` на Linux.
+[IO.File]::WriteAllText("$Artifact.sha256", "$Hash  $(Split-Path -Leaf $Artifact)`n")
 
 Write-Host "==> Done"
 Write-Host ("    {0} ({1:N1} MB)" -f $Artifact, ((Get-Item $Artifact).Length / 1MB))
