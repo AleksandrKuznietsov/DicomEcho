@@ -36,4 +36,3 @@ A full rewrite of the original Windows-only WinForms tool.
 - An empty or invalid port no longer crashes the application.
 
 [2.0.1]: https://github.com/AleksandrKuznietsov/DicomEcho/releases/tag/v2.0.1
-[2.0.0]: https://github.com/AleksandrKuznietsov/DicomEcho/releases/tag/v2.0.0
