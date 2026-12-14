@@ -31,6 +31,8 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddDicomEchoCore(this IServiceCollection services)
     {
         services.AddFellowOakDicom();
+        services.AddSingleton<IPingService, PingService>();
+        services.AddSingleton<IEchoService, EchoService>();
         return services;
     }
 

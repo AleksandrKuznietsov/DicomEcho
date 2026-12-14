@@ -1,11 +1,9 @@
-using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Net.Sockets;
 using DicomEcho.Core;
 using DicomEcho.Native;
 using FellowOakDicom.Network;
-using FellowOakDicom.Network.Client;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace DicomEcho;
@@ -51,37 +49,40 @@ internal static class SelfTest
         output.WriteLine("HarfBuzzSharp: OK");
 
         using var services = new ServiceCollection().AddDicomEchoCore().BuildDicomEchoServiceProvider();
-        var clientFactory = services.GetRequiredService<IDicomClientFactory>();
+        var ping = services.GetRequiredService<IPingService>();
+        var echo = services.GetRequiredService<IEchoService>();
+        var timeout = TimeSpan.FromSeconds(15);
 
-        bool ok;
         if (args.Length >= 3)
         {
-            ok = await EchoAsync(clientFactory, args[0], int.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture), args[2], output);
-        }
-        else
-        {
-            var port = GetFreeTcpPort();
-            using var server = services.GetRequiredService<IDicomServerFactory>().Create<DicomCEchoProvider>("127.0.0.1", port);
-            output.WriteLine($"In-process SCP listening on 127.0.0.1:{port}");
-            ok = await EchoAsync(clientFactory, "127.0.0.1", port, "SELFTEST", output);
+            var port = int.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture);
+            return await CheckAsync(ping, echo, new EchoRequest("DICOMECHO", args[2], args[0], port, timeout), output);
         }
 
+        var localPort = GetFreeTcpPort();
+        using var server = services.GetRequiredService<IDicomServerFactory>().Create<DicomCEchoProvider>("127.0.0.1", localPort);
+        output.WriteLine($"In-process SCP listening on 127.0.0.1:{localPort}");
+        return await CheckAsync(ping, echo, new EchoRequest("DICOMECHO", "SELFTEST", "127.0.0.1", localPort, timeout), output);
+    }
+
+    private static async Task<int> CheckAsync(IPingService ping, IEchoService echo, EchoRequest request, TextWriter output)
+    {
+        var pingResult = await ping.PingAsync(new PingRequest(request.Host, request.Port, request.Timeout));
+        Print("Ping", pingResult, output);
+
+        var echoResult = await echo.EchoAsync(request);
+        Print("Echo", echoResult, output);
+
+        var ok = pingResult.IsSuccess && echoResult.IsSuccess;
         output.WriteLine(ok ? "RESULT: OK" : "RESULT: FAILED");
         return ok ? 0 : 1;
     }
 
-    private static async Task<bool> EchoAsync(IDicomClientFactory factory, string host, int port, string calledAe, TextWriter output)
+    private static void Print(string name, CheckResult result, TextWriter output)
     {
-        var sw = Stopwatch.StartNew();
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-
-        var client = factory.Create(host, port, false, "DICOMECHO", calledAe);
-        DicomStatus? status = null;
-        await client.AddRequestAsync(new DicomCEchoRequest { OnResponseReceived = (_, r) => status = r.Status });
-        await client.SendAsync(cts.Token, DicomClientCancellationMode.ImmediatelyAbortAssociation);
-
-        output.WriteLine($"C-ECHO {host}:{port} ({calledAe}): status {status?.ToString() ?? "<no response>"}, {sw.ElapsedMilliseconds} ms");
-        return status == DicomStatus.Success;
+        output.WriteLine($"{name}: {result.Outcome}: {result.Summary} ({result.Elapsed.TotalMilliseconds:0} ms)");
+        foreach (var detail in result.Details)
+            output.WriteLine($"    {detail}");
     }
 
     private static int GetFreeTcpPort()
