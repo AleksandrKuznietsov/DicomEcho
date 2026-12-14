@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DicomEcho.Core/DicomEcho.Core.csproj" />
+    <Project Path="src/DicomEcho/DicomEcho.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DicomEcho.Core.Tests/DicomEcho.Core.Tests.csproj" />
+    <Project Path="tests/DicomEcho.Tests/DicomEcho.Tests.csproj" />
+  </Folder>
+</Solution>
