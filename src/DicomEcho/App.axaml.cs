@@ -34,6 +34,6 @@ public sealed partial class App : Application
         var services = new ServiceCollection();
         services.AddDicomEchoCore();
         services.AddTransient<MainWindowViewModel>();
-        return services.BuildServiceProvider();
+        return services.BuildDicomEchoServiceProvider();
     }
 }

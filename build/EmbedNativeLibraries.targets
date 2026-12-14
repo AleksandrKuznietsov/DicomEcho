@@ -1,0 +1,84 @@
+<!--
+  Встраивание нативных библиотек (SkiaSharp, HarfBuzzSharp, ANGLE) в исполняемый файл.
+
+  Native AOT компилирует в один файл только управляемый код; нативные зависимости Avalonia
+  публикуются рядом с exe. Эти цели при AOT-публикации под конкретный RID:
+    1) сжимают их gzip и встраивают как ресурсы "native/<имя файла>.gz";
+    2) исключают их из каталога публикации.
+  Во время выполнения их распаковывает DicomEcho.Native.EmbeddedNativeLibraries.
+-->
+<Project>
+  <PropertyGroup>
+    <EmbedNativeLibraries Condition="'$(EmbedNativeLibraries)' == '' and '$(PublishAot)' == 'true' and '$(RuntimeIdentifier)' != ''">true</EmbedNativeLibraries>
+  </PropertyGroup>
+
+  <UsingTask TaskName="DicomEchoGZipFiles"
+             TaskFactory="RoslynCodeTaskFactory"
+             AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Files ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
+      <OutputDirectory ParameterType="System.String" Required="true" />
+      <CompressedFiles ParameterType="Microsoft.Build.Framework.ITaskItem[]" Output="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.IO.Compression" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        Directory.CreateDirectory(OutputDirectory);
+        var result = new List<ITaskItem>();
+        foreach (var file in Files)
+        {
+            var source = file.GetMetadata("FullPath");
+            var target = Path.Combine(OutputDirectory, Path.GetFileName(source) + ".gz");
+            if (!File.Exists(target) || File.GetLastWriteTimeUtc(target) < File.GetLastWriteTimeUtc(source))
+            {
+                using var input = File.OpenRead(source);
+                using var output = File.Create(target);
+                using var gzip = new GZipStream(output, CompressionLevel.Optimal);
+                input.CopyTo(gzip);
+            }
+            var item = new TaskItem(target);
+            item.SetMetadata("OriginalFileName", Path.GetFileName(source));
+            result.Add(item);
+        }
+        CompressedFiles = result.ToArray();
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="EmbedNativeLibrariesAsResources"
+          Condition="'$(EmbedNativeLibraries)' == 'true'"
+          BeforeTargets="PrepareResources"
+          DependsOnTargets="ResolvePackageAssets">
+    <PropertyGroup>
+      <!-- Внутри цели: при импорте файла IntermediateOutputPath ещё не определён SDK. -->
+      <_DicomEchoNativeIntermediateDir>$(ProjectDir)$(IntermediateOutputPath)native-embedded/</_DicomEchoNativeIntermediateDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <_DicomEchoNativeLibrary Include="@(NativeCopyLocalItems)" />
+    </ItemGroup>
+
+    <DicomEchoGZipFiles Files="@(_DicomEchoNativeLibrary)" OutputDirectory="$(_DicomEchoNativeIntermediateDir)">
+      <Output TaskParameter="CompressedFiles" ItemName="_DicomEchoCompressedNativeLibrary" />
+    </DicomEchoGZipFiles>
+
+    <ItemGroup>
+      <EmbeddedResource Include="@(_DicomEchoCompressedNativeLibrary)"
+                        LogicalName="native/%(_DicomEchoCompressedNativeLibrary.OriginalFileName).gz"
+                        Type="Non-Resx"
+                        WithCulture="false" />
+      <FileWrites Include="@(_DicomEchoCompressedNativeLibrary)" />
+    </ItemGroup>
+    <Message Importance="high" Text="Embedding native library: %(_DicomEchoCompressedNativeLibrary.OriginalFileName) (gzip)" />
+  </Target>
+
+  <Target Name="ExcludeEmbeddedNativeLibrariesFromPublish"
+          Condition="'$(EmbedNativeLibraries)' == 'true'"
+          AfterTargets="ComputeResolvedFilesToPublishList"
+          DependsOnTargets="EmbedNativeLibrariesAsResources">
+    <ItemGroup>
+      <!-- Пути совпадают с NativeCopyLocalItems (файлы из кэша NuGet). -->
+      <ResolvedFileToPublish Remove="@(_DicomEchoNativeLibrary)" />
+    </ItemGroup>
+  </Target>
+</Project>

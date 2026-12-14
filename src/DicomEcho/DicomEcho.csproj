@@ -6,7 +6,26 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
+
+  <PropertyGroup Label="Native AOT">
+    <PublishAot>true</PublishAot>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Size: 36 МБ против 39 МБ у Speed (этап 1a); для утилиты с одной кнопкой скорость кода не критична. -->
+    <OptimizationPreference>Size</OptimizationPreference>
+    <!-- fo-dicom (netstandard2.0) не размечен для тримминга: сводные предупреждения
+         IL2104/IL3053 оставляем видимыми, но не ошибками. Работоспособность проверяет режим self-test. -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);IL2104;IL3053</WarningsNotAsErrors>
+    <!-- В каталоге публикации — только исполняемый файл (символы .dbg/.pdb не копируются). -->
+    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
+  </PropertyGroup>
+
+  <Target Name="ExcludeReferenceSymbolsFromPublish" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(PublishAot)' == 'true'">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.pdb'" />
+    </ItemGroup>
+  </Target>
   <ItemGroup>
     <AvaloniaResource Include="Assets\**" />
   </ItemGroup>
@@ -23,4 +42,6 @@
   <ItemGroup>
     <InternalsVisibleTo Include="DicomEcho.Tests" />
   </ItemGroup>
+
+  <Import Project="..\..\build\EmbedNativeLibraries.targets" />
 </Project>
