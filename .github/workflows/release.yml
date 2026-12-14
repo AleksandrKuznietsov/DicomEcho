@@ -78,7 +78,20 @@ jobs:
       - name: Publish and self-test (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
-        run: build/publish.ps1 -Version $env:VERSION *>&1 | Tee-Object publish.log
+        run: |
+          try { build/publish.ps1 -Version $env:VERSION *>&1 | Tee-Object publish.log }
+          catch { "ERROR: $($_ | Out-String)" | Add-Content publish.log; throw }
+
+      - name: Report publish log
+        if: failure()
+        shell: pwsh
+        run: |
+          # Логи шагов доступны только авторизованным; аннотации видны всем на странице прогона.
+          if (Test-Path publish.log) {
+            $t = (Get-Content publish.log -Tail 80) -join "`n"
+            $t = $t.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+            Write-Output "::error title=Publish log (last 80 lines)::$t"
+          }
 
       - name: Check binary version
         shell: bash
