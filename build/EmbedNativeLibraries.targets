@@ -57,7 +57,11 @@
       <_DicomEchoNativeIntermediateDir>$(ProjectDir)$(IntermediateOutputPath)native-embedded/</_DicomEchoNativeIntermediateDir>
     </PropertyGroup>
     <ItemGroup>
-      <_DicomEchoNativeLibrary Include="@(NativeCopyLocalItems)" />
+      <!-- Все нативные файлы пакетов: в публикацию не попадает ни один из них. -->
+      <_DicomEchoNativeFile Include="@(NativeCopyLocalItems)" />
+      <!-- Встраиваются только сами библиотеки: на Windows рядом с DLL в пакетах лежат .pdb. -->
+      <_DicomEchoNativeLibrary Include="@(_DicomEchoNativeFile)"
+                               Condition="'%(Extension)' == '.dll' or '%(Extension)' == '.so' or '%(Extension)' == '.dylib'" />
     </ItemGroup>
 
     <DicomEchoGZipFiles Files="@(_DicomEchoNativeLibrary)" OutputDirectory="$(_DicomEchoNativeIntermediateDir)">
@@ -80,7 +84,7 @@
           DependsOnTargets="EmbedNativeLibrariesAsResources">
     <ItemGroup>
       <!-- Пути совпадают с NativeCopyLocalItems (файлы из кэша NuGet). -->
-      <ResolvedFileToPublish Remove="@(_DicomEchoNativeLibrary)" />
+      <ResolvedFileToPublish Remove="@(_DicomEchoNativeFile)" />
     </ItemGroup>
   </Target>
 </Project>

@@ -9,9 +9,6 @@ internal static partial class Program
     [STAThread]
     public static int Main(string[] args)
     {
-        // До первого обращения к Avalonia/SkiaSharp.
-        EmbeddedNativeLibraries.Initialize();
-
         if (args.Length > 0 && args[0] == "--self-test")
         {
             // WinExe не имеет своей консоли: подключаемся к консоли родительского процесса,
@@ -19,8 +16,12 @@ internal static partial class Program
             if (OperatingSystem.IsWindows() && !Console.IsOutputRedirected)
                 AttachConsole(AttachParentProcess);
 
+            // Нативные библиотеки подключаются внутри self-test: ошибка будет напечатана, а не уронит процесс молча.
             return SelfTest.Run(args[1..], Console.Out);
         }
+
+        // До первого обращения к Avalonia/SkiaSharp.
+        EmbeddedNativeLibraries.Initialize();
 
         return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }

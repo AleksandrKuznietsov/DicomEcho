@@ -48,7 +48,7 @@ internal static partial class EmbeddedNativeLibraries
             SetDllDirectory(directory);
         }
 
-        foreach (var path in paths)
+        foreach (var path in paths.Where(IsNativeLibrary))
             s_handles[Path.GetFileNameWithoutExtension(path)] = NativeLibrary.Load(path);
 
         RegisterResolver(typeof(SkiaSharp.SKObject).Assembly);
@@ -57,6 +57,9 @@ internal static partial class EmbeddedNativeLibraries
         ExtractionDirectory = directory;
         DeleteOtherVersions(directory);
     }
+
+    private static bool IsNativeLibrary(string path) =>
+        Path.GetExtension(path).ToLowerInvariant() is ".dll" or ".so" or ".dylib";
 
     private static void RegisterResolver(Assembly assembly)
     {
