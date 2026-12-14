@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using DicomEcho.Core.Settings;
 using FellowOakDicom;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -33,6 +34,7 @@ public static class ServiceCollectionExtensions
         services.AddFellowOakDicom();
         services.AddSingleton<IPingService, PingService>();
         services.AddSingleton<IEchoService, EchoService>();
+        services.AddSingleton<ISettingsStore>(_ => new SettingsStore(SettingsStore.DefaultFilePath));
         return services;
     }
 

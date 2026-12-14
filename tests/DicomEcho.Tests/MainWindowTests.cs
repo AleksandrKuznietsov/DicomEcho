@@ -14,10 +14,11 @@ namespace DicomEcho.Tests;
 public sealed class MainWindowTests
 {
     private readonly FakeCheckService _service = new();
+    private readonly FakeSettingsStore _settings = new();
 
     private (MainWindow Window, MainWindowViewModel ViewModel) Open()
     {
-        var vm = new MainWindowViewModel(_service, _service, new FakeClipboard());
+        var vm = new MainWindowViewModel(_service, _service, new FakeClipboard(), _settings);
         var window = new MainWindow { DataContext = vm };
         window.Show();
         Dispatcher.UIThread.RunJobs();
@@ -99,6 +100,18 @@ public sealed class MainWindowTests
         await vm.CurrentCheck;
 
         Assert.Equal(StatusKind.Cancelled, vm.StatusKind);
+    }
+
+    [AvaloniaFact]
+    public void Closing_SavesSettings()
+    {
+        var (window, _) = Open();
+        window.FindControl<TextBox>("HostBox")!.Text = "pacs.local";
+        Dispatcher.UIThread.RunJobs();
+
+        window.Close();
+
+        Assert.Equal("pacs.local", _settings.Saved?.Host);
     }
 
     /// <summary>

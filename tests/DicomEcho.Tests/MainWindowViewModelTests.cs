@@ -1,4 +1,5 @@
 using DicomEcho.Core;
+using DicomEcho.Core.Settings;
 using DicomEcho.ViewModels;
 
 namespace DicomEcho.Tests;
@@ -7,8 +8,9 @@ public sealed class MainWindowViewModelTests
 {
     private readonly FakeCheckService _service = new();
     private readonly FakeClipboard _clipboard = new();
+    private FakeSettingsStore _settings = new();
 
-    private MainWindowViewModel CreateViewModel() => new(_service, _service, _clipboard);
+    private MainWindowViewModel CreateViewModel() => new(_service, _service, _clipboard, _settings);
 
     private MainWindowViewModel CreateFilled()
     {
@@ -234,4 +236,58 @@ public sealed class MainWindowViewModelTests
     [InlineData(12345, "12.3 s")]
     public void FormatElapsed(int milliseconds, string expected) =>
         Assert.Equal(expected, MainWindowViewModel.FormatElapsed(TimeSpan.FromMilliseconds(milliseconds)));
+
+    [Fact]
+    public void SavedSettings_AreLoaded_WithoutErrorsForEmptyFields()
+    {
+        _settings = new FakeSettingsStore(new AppSettings { CallingAe = "ME", Host = "pacs.local", Port = "104", TimeoutSeconds = "20" });
+
+        var vm = CreateViewModel();
+
+        Assert.Equal("ME", vm.CallingAe);
+        Assert.Equal("", vm.CalledAe);
+        Assert.Equal("pacs.local", vm.Host);
+        Assert.Equal("104", vm.Port);
+        Assert.Equal("20", vm.TimeoutSeconds);
+        Assert.False(vm.HasErrors); // пустой Called AE не подсвечивается
+        Assert.True(vm.PingCommand.CanExecute(null));
+        Assert.False(vm.EchoCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void InvalidSavedValue_IsShownAsError()
+    {
+        _settings = new FakeSettingsStore(new AppSettings { Host = "pacs.local", Port = "70000" });
+
+        var vm = CreateViewModel();
+
+        Assert.Single(vm.GetErrors(nameof(vm.Port)).Cast<string>());
+        Assert.False(vm.PingCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task CompletedCheck_SavesSettings()
+    {
+        var vm = CreateFilled();
+        Assert.Equal(0, _settings.SaveCount);
+
+        vm.PingCommand.Execute(null);
+        await vm.CurrentCheck;
+
+        Assert.Equal(1, _settings.SaveCount);
+        Assert.Equal(new AppSettings { CallingAe = "DICOMECHO", CalledAe = "PACS", Host = "pacs.local", Port = "104", TimeoutSeconds = "10" }, _settings.Saved);
+    }
+
+    [Fact]
+    public void SaveSettings_SavesValuesAsTyped()
+    {
+        var vm = CreateViewModel();
+        vm.Host = " pacs ";
+        vm.Port = "abc";
+
+        vm.SaveSettings();
+
+        Assert.Equal(" pacs ", _settings.Saved!.Host);
+        Assert.Equal("abc", _settings.Saved.Port);
+    }
 }

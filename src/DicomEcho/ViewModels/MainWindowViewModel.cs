@@ -3,6 +3,7 @@ using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DicomEcho.Core;
+using DicomEcho.Core.Settings;
 using DicomEcho.Core.Validation;
 using DicomEcho.Services;
 
@@ -10,14 +11,13 @@ namespace DicomEcho.ViewModels;
 
 public sealed partial class MainWindowViewModel : ViewModelBase
 {
-    public const string DefaultTimeoutSeconds = "10";
-
     private static readonly string AppVersion =
         typeof(MainWindowViewModel).Assembly.GetName().Version?.ToString(3) ?? "?";
 
     private readonly IPingService _pingService;
     private readonly IEchoService _echoService;
     private readonly IClipboardService _clipboard;
+    private readonly ISettingsStore _settingsStore;
 
     // Ошибки показываются только для полей, которые пользователь уже редактировал:
     // при первом запуске пустые поля с подсказками не должны «краснеть».
@@ -29,12 +29,22 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     private int _port;
     private int _timeoutSeconds;
     private string _copyText = string.Empty;
+    private bool _loadingSettings;
 
-    public MainWindowViewModel(IPingService pingService, IEchoService echoService, IClipboardService clipboard)
+    public MainWindowViewModel(
+        IPingService pingService,
+        IEchoService echoService,
+        IClipboardService clipboard,
+        ISettingsStore settingsStore)
     {
         _pingService = pingService;
         _echoService = echoService;
         _clipboard = clipboard;
+        _settingsStore = settingsStore;
+
+        if (settingsStore.Load() is { } settings)
+            Apply(settings);
+
         Validate();
     }
 
@@ -53,7 +63,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     public partial string Port { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial string TimeoutSeconds { get; set; } = DefaultTimeoutSeconds;
+    public partial string TimeoutSeconds { get; set; } = AppSettings.DefaultTimeoutSeconds;
 
     /// <summary>Выполняемая проверка или null.</summary>
     [ObservableProperty]
@@ -100,6 +110,16 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     partial void OnTimeoutSecondsChanged(string value) => Touch(nameof(TimeoutSeconds));
 
     /// <summary>Ping, а во время выполнения Ping — его отмена.</summary>
+    /// <summary>Сохраняет значения полей (после проверки и при закрытии окна).</summary>
+    public void SaveSettings() => _settingsStore.Save(new AppSettings
+    {
+        CallingAe = CallingAe,
+        CalledAe = CalledAe,
+        Host = Host,
+        Port = Port,
+        TimeoutSeconds = TimeoutSeconds,
+    });
+
     [RelayCommand(CanExecute = nameof(CanPing))]
     private void Ping() => StartOrCancel(CheckKind.Ping);
 
@@ -165,10 +185,46 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         ElapsedText = result.Outcome == CheckOutcome.Cancelled ? string.Empty : FormatElapsed(result.Elapsed);
         _copyText = BuildReport(kind, callingAe, calledAe, host, result);
         Details = string.Join(Environment.NewLine, result.Details);
+
+        SaveSettings();
+    }
+
+    /// <summary>
+    /// Подставляет сохранённые значения. Непустые поля считаются отредактированными:
+    /// если в файле окажется недопустимое значение, ошибка будет видна сразу.
+    /// </summary>
+    private void Apply(AppSettings settings)
+    {
+        _loadingSettings = true;
+        try
+        {
+            CallingAe = settings.CallingAe;
+            CalledAe = settings.CalledAe;
+            Host = settings.Host;
+            Port = settings.Port;
+            TimeoutSeconds = settings.TimeoutSeconds;
+        }
+        finally
+        {
+            _loadingSettings = false;
+        }
+
+        foreach (var (name, value) in new[]
+        {
+            (nameof(CallingAe), CallingAe), (nameof(CalledAe), CalledAe), (nameof(Host), Host),
+            (nameof(Port), Port), (nameof(TimeoutSeconds), TimeoutSeconds),
+        })
+        {
+            if (!string.IsNullOrEmpty(value))
+                _touched.Add(name);
+        }
     }
 
     private void Touch(string propertyName)
     {
+        if (_loadingSettings)
+            return;
+
         _touched.Add(propertyName);
         Validate();
     }

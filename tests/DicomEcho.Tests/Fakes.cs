@@ -1,4 +1,5 @@
 using DicomEcho.Core;
+using DicomEcho.Core.Settings;
 using DicomEcho.Services;
 
 namespace DicomEcho.Tests;
@@ -55,5 +56,21 @@ internal sealed class FakeClipboard : IClipboardService
     {
         Text = text;
         return Task.CompletedTask;
+    }
+}
+
+internal sealed class FakeSettingsStore(AppSettings? initial = null) : ISettingsStore
+{
+    public AppSettings? Saved { get; private set; }
+
+    public int SaveCount { get; private set; }
+
+    public AppSettings? Load() => initial;
+
+    public bool Save(AppSettings settings)
+    {
+        Saved = settings;
+        SaveCount++;
+        return true;
     }
 }

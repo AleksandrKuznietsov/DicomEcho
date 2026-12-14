@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Net.Sockets;
 using DicomEcho.Core;
+using DicomEcho.Core.Settings;
 using DicomEcho.Native;
 using FellowOakDicom.Network;
 using Microsoft.Extensions.DependencyInjection;
@@ -48,6 +49,9 @@ internal static class SelfTest
         }
         output.WriteLine("HarfBuzzSharp: OK");
 
+        CheckSettingsRoundTrip();
+        output.WriteLine("Settings JSON: OK");
+
         using var services = new ServiceCollection().AddDicomEchoCore().BuildDicomEchoServiceProvider();
         var ping = services.GetRequiredService<IPingService>();
         var echo = services.GetRequiredService<IEchoService>();
@@ -83,6 +87,24 @@ internal static class SelfTest
         output.WriteLine($"{name}: {result.Outcome}: {result.Summary} ({result.Elapsed.TotalMilliseconds:0} ms)");
         foreach (var detail in result.Details)
             output.WriteLine($"    {detail}");
+    }
+
+    /// <summary>Сериализация настроек (source-generated JSON) во временный каталог и обратно.</summary>
+    private static void CheckSettingsRoundTrip()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), $"DicomEcho-selftest-{Guid.NewGuid():N}");
+        try
+        {
+            var store = new SettingsStore(Path.Combine(directory, "settings.json"));
+            var expected = new AppSettings { CallingAe = "A", CalledAe = "B", Host = "h", Port = "104", TimeoutSeconds = "5" };
+            if (!store.Save(expected) || store.Load() != expected)
+                throw new InvalidOperationException("Settings round-trip failed");
+        }
+        finally
+        {
+            if (Directory.Exists(directory))
+                Directory.Delete(directory, recursive: true);
+        }
     }
 
     private static int GetFreeTcpPort()

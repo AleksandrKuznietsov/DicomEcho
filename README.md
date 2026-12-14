@@ -10,6 +10,15 @@ It ships as a single native executable for Windows (x64) and Linux (x64).
 
 > 🚧 Work in progress: version 2.0 is a full rewrite of the original WinForms tool.
 
+## Settings
+
+The values of the form are saved between runs in `settings.json`:
+
+- Windows: `%APPDATA%\DicomEcho\settings.json`
+- Linux: `$XDG_CONFIG_HOME/DicomEcho/settings.json` (usually `~/.config/DicomEcho/settings.json`)
+
+Delete the file to start with an empty form.
+
 ## Building from source
 
 Requirements: .NET SDK 10.0 (see `global.json`).
@@ -36,7 +45,7 @@ dotnet publish src/DicomEcho -c Release -r win-x64   -o artifacts/win-x64     # 
 
 ### Self-test
 
-`DicomEcho --self-test` checks the native libraries and performs a C-ECHO against a built-in
+`DicomEcho --self-test` checks the native libraries and the settings serializer and performs a C-ECHO against a built-in
 DICOM server, without showing a window. `DicomEcho --self-test <host> <port> <calledAE>` sends
 the C-ECHO to an external server instead. The exit code is 0 on success.
 
