@@ -34,7 +34,7 @@ internal static class SelfTest
 
     private static async Task<int> RunAsync(string[] args, TextWriter output)
     {
-        output.WriteLine($"DicomEcho self-test, {RuntimeInformation()}");
+        output.WriteLine($"DicomEcho {typeof(SelfTest).Assembly.GetName().Version?.ToString(3)} self-test, {RuntimeInformation()}");
         output.WriteLine($"Native libraries: {EmbeddedNativeLibraries.ExtractionDirectory ?? "(not embedded, loaded from app directory)"}");
 
         using (var surface = SkiaSharp.SKSurface.Create(new SkiaSharp.SKImageInfo(8, 8)))

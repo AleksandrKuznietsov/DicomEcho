@@ -8,9 +8,11 @@
   Во время выполнения их распаковывает DicomEcho.Native.EmbeddedNativeLibraries.
 -->
 <Project>
-  <PropertyGroup>
-    <EmbedNativeLibraries Condition="'$(EmbedNativeLibraries)' == '' and '$(PublishAot)' == 'true' and '$(RuntimeIdentifier)' != ''">true</EmbedNativeLibraries>
-  </PropertyGroup>
+  <!--
+    Включается свойством EmbedNativeLibraries=true/false; по умолчанию — при AOT-публикации под RID.
+    Условие вычисляется в целях, а не при импорте файла: RuntimeIdentifier из профиля публикации
+    (.pubxml) задаётся позже, чем импортируется этот файл.
+  -->
 
   <UsingTask TaskName="DicomEchoGZipFiles"
              TaskFactory="RoslynCodeTaskFactory"
@@ -47,7 +49,7 @@
   </UsingTask>
 
   <Target Name="EmbedNativeLibrariesAsResources"
-          Condition="'$(EmbedNativeLibraries)' == 'true'"
+          Condition="'$(EmbedNativeLibraries)' == 'true' or ('$(EmbedNativeLibraries)' == '' and '$(PublishAot)' == 'true' and '$(RuntimeIdentifier)' != '')"
           BeforeTargets="PrepareResources"
           DependsOnTargets="ResolvePackageAssets">
     <PropertyGroup>
@@ -73,7 +75,7 @@
   </Target>
 
   <Target Name="ExcludeEmbeddedNativeLibrariesFromPublish"
-          Condition="'$(EmbedNativeLibraries)' == 'true'"
+          Condition="'$(EmbedNativeLibraries)' == 'true' or ('$(EmbedNativeLibraries)' == '' and '$(PublishAot)' == 'true' and '$(RuntimeIdentifier)' != '')"
           AfterTargets="ComputeResolvedFilesToPublishList"
           DependsOnTargets="EmbedNativeLibrariesAsResources">
     <ItemGroup>

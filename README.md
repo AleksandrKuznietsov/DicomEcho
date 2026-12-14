@@ -39,9 +39,18 @@ Native AOT cannot cross-compile, so build each executable on its own OS:
 - Windows: Visual Studio 2022+ or Build Tools with the "Desktop development with C++" workload
 
 ```bash
-dotnet publish src/DicomEcho -c Release -r linux-x64 -o artifacts/linux-x64   # on Linux
-dotnet publish src/DicomEcho -c Release -r win-x64   -o artifacts/win-x64     # on Windows
+build/publish.sh [--version X.Y.Z]          # Linux
 ```
+
+```powershell
+build\publish.ps1 [-Version X.Y.Z]          # Windows
+```
+
+The scripts publish to `artifacts/<rid>/`, check that it contains exactly one file, run the
+self-test and create `artifacts/DicomEcho-<version>-<rid>[.exe]` with a `.sha256` file.
+
+The Linux executable requires the glibc version of the build machine or newer
+(built on Ubuntu 24.04: glibc 2.38+).
 
 ### Self-test
 
